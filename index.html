@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Quiz Live</title>
+<style>
+  :root { --bg:#0b1020; --card:#141b34; --text:#eef1ff; --muted:#8b95c4; --accent:#5b8cff; --good:#2ecc8f; --bad:#ff5c7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(circle at top,#1a2250,var(--bg)); color:var(--text);
+         font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; max-width:640px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:14px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--good); margin-right:8px; box-shadow:0 0 8px var(--good); }
+  main { width:100%; max-width:640px; padding:0 20px 40px; }
+  .card { background:var(--card); border-radius:20px; padding:28px 24px; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+  .cat { display:inline-block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); margin-bottom:12px; }
+  h1 { font-size:26px; line-height:1.3; margin:0 0 22px; }
+  .bar { height:8px; background:#232c52; border-radius:99px; overflow:hidden; margin-bottom:22px; }
+  .bar > div { height:100%; background:var(--accent); width:100%; transition:width .25s linear; }
+  .timer { font-variant-numeric:tabular-nums; color:var(--muted); font-size:14px; margin-bottom:8px; }
+  form { display:flex; gap:10px; }
+  input { flex:1; padding:15px 16px; font-size:17px; border-radius:12px; border:2px solid #2a3566; background:#0e1429; color:var(--text); outline:none; }
+  input:focus { border-color:var(--accent); }
+  button { padding:0 22px; font-size:16px; font-weight:600; border:0; border-radius:12px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled, input:disabled { opacity:.5; cursor:not-allowed; }
+  .note { margin-top:14px; color:var(--muted); font-size:14px; min-height:20px; }
+  .answer { font-size:14px; color:var(--muted); margin-bottom:4px; }
+  .answer-big { font-size:30px; font-weight:700; margin:0 0 6px; }
+  .verdict { margin-bottom:18px; font-weight:600; }
+  .good { color:var(--good); } .bad { color:var(--bad); }
+  h2 { font-size:15px; margin:18px 0 10px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  ol { list-style:none; padding:0; margin:0; }
+  li { display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:10px; background:#0e1429; margin-bottom:6px; }
+  .rank { width:22px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .flag { font-size:22px; }
+  .name { flex:1; }
+  .count { color:var(--muted); font-variant-numeric:tabular-nums; font-size:14px; }
+  .hidden { display:none; }
+  .donate { margin-top:18px; text-align:center; color:var(--muted); font-size:14px; }
+  .donate a { margin-left:8px; padding:6px 14px; border-radius:99px; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="dot"></span><b id="online">–</b> online worldwide</div>
+  <div>🌍 World Quiz Live</div>
+</header>
+<main>
+  <div class="card" id="questionView">
+    <span class="cat" id="cat"></span>
+    <h1 id="q">Connecting…</h1>
+    <div class="timer" id="timer"></div>
+    <div class="bar"><div id="fill"></div></div>
+    <form id="form" autocomplete="off">
+      <input id="input" placeholder="Type your answer…" maxlength="100" autofocus>
+      <button id="btn">Send</button>
+    </form>
+    <div class="note" id="note"></div>
+  </div>
+
+  <div class="card hidden" id="revealView">
+    <div class="answer">Answer</div>
+    <p class="answer-big" id="ans"></p>
+    <div class="verdict" id="verdict"></div>
+    <div class="timer" id="nextTimer"></div>
+    <div class="bar"><div id="fill2"></div></div>
+    <h2>Top 10 countries that got it right</h2>
+    <ol id="top"></ol>
+    <div class="note" id="stats"></div>
+  </div>
+  <footer class="donate">
+    ❤️ To keep our servers running, please donate to our PayPal.
+    <a id="donateLink" href="#" target="_blank" rel="noopener">Donate</a>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const DONATE_URL = 'https://www.paypal.com/ncp/payment/NGG86KYP6L3UJ';
+$('donateLink').href = DONATE_URL;
+const clientId = (() => {
+  try {
+    let v = localStorage.getItem('cid');
+    if (!v) { v = crypto.randomUUID(); localStorage.setItem('cid', v); }
+    return v;
+  } catch { return Math.random().toString(36).slice(2); }
+})();
+const localeCountry = (() => {
+  const m = (navigator.language || '').match(/[-_]([A-Za-z]{2})$/);
+  return m ? m[1].toUpperCase() : '';
+})();
+let names; try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch {}
+const flag = cc => cc.length === 2 ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : '🌐';
+const cname = cc => { try { return names.of(cc); } catch { return cc; } };
+
+let state = { roundId: 0, endsAt: 0, offset: 0, total: 30000, answered: false, phase: 'question' };
+
+function setClock(d) {
+  state.offset = d.serverNow - Date.now();
+  state.endsAt = d.endsAt;
+  state.roundId = d.roundId;
+  state.phase = d.phase;
+  state.total = d.phase === 'question' ? 30000 : 10000;
+}
+
+function showQuestion(d) {
+  setClock(d);
+  state.answered = !!d.answered;
+  $('revealView').classList.add('hidden');
+  $('questionView').classList.remove('hidden');
+  $('cat').textContent = d.category;
+  $('q').textContent = d.question;
+  $('input').value = '';
+  $('input').disabled = state.answered;
+  $('btn').disabled = state.answered;
+  $('note').textContent = state.answered ? '✅ Answer locked in. Results soon…' : '';
+  if (!state.answered) $('input').focus();
+  if (d.online != null) $('online').textContent = d.online.toLocaleString();
+}
+
+function showReveal(d) {
+  setClock(d);
+  $('questionView').classList.add('hidden');
+  $('revealView').classList.remove('hidden');
+  $('ans').textContent = d.answer.replace(/\b[a-z]/g, c => c.toUpperCase());
+  const v = $('verdict');
+  if (!d.yours) { v.textContent = 'You did not answer this one.'; v.className = 'verdict'; }
+  else if (d.yours.correct) { v.textContent = '✅ You got it right!'; v.className = 'verdict good'; }
+  else { v.textContent = '❌ Not quite: you answered “' + d.yours.text + '”'; v.className = 'verdict bad'; }
+  const ol = $('top'); ol.innerHTML = '';
+  if (!d.top10.length) ol.innerHTML = '<li><span class="name">No correct answers this round.</span></li>';
+  d.top10.forEach((c, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="rank">${i + 1}</span><span class="flag">${flag(c.country)}</span>` +
+      `<span class="name">${cname(c.country)}</span><span class="count">${c.correct} correct</span>`;
+    ol.appendChild(li);
+  });
+  $('stats').textContent = `${d.totalCorrect.toLocaleString()} of ${d.totalAnswers.toLocaleString()} players got it right.`;
+  if (d.online != null) $('online').textContent = d.online.toLocaleString();
+}
+
+function tick() {
+  const left = Math.max(0, state.endsAt - (Date.now() + state.offset));
+  const pct = (left / state.total) * 100;
+  if (state.phase === 'question') {
+    $('timer').textContent = Math.ceil(left / 1000) + 's left';
+    $('fill').style.width = pct + '%';
+    if (left === 0) { $('input').disabled = true; $('btn').disabled = true; }
+  } else {
+    $('nextTimer').textContent = 'Next question in ' + Math.ceil(left / 1000) + 's';
+    $('fill2').style.width = pct + '%';
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('input').value.trim();
+  if (!text || state.answered || state.phase !== 'question') return;
+  state.answered = true;
+  $('input').disabled = true; $('btn').disabled = true;
+  $('note').textContent = '✅ Answer locked in. Results soon…';
+  try {
+    const r = await fetch('/answer', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId, roundId: state.roundId, text, country: localeCountry }),
+    });
+    if (!r.ok) $('note').textContent = 'Too late, that round just closed.';
+  } catch { $('note').textContent = 'Connection problem. Answer may not have been sent.'; }
+});
+
+const es = new EventSource('/events?id=' + encodeURIComponent(clientId));
+es.addEventListener('round', e => showQuestion(JSON.parse(e.data)));
+es.addEventListener('reveal', e => showReveal(JSON.parse(e.data)));
+es.addEventListener('online', e => { $('online').textContent = JSON.parse(e.data).online.toLocaleString(); });
+</script>
+</body>
+</html>
