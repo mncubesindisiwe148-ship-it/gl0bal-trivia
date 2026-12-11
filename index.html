@@ -100,7 +100,7 @@ function setClock(d) {
   state.endsAt = d.endsAt;
   state.roundId = d.roundId;
   state.phase = d.phase;
-  state.total = d.phase === 'question' ? 30000 : 10000;
+  state.total = d.phase === 'question' ? 10000 : 5000;
 }
 
 function showQuestion(d) {
