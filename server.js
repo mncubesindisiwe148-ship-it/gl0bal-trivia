@@ -5,8 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const QUESTION_MS = 30000;
-const REVEAL_MS = 10000;
+const QUESTION_MS = 10000;
+const REVEAL_MS = 5000;
 const QUESTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'questions.json'), 'utf8'));
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'index.html'));
 
