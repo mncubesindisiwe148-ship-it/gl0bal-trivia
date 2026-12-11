@@ -19,9 +19,9 @@
   .bar > div { height:100%; background:var(--accent); width:100%; transition:width .25s linear; }
   .timer { font-variant-numeric:tabular-nums; color:var(--muted); font-size:14px; margin-bottom:8px; }
   form { display:flex; gap:10px; }
-  input { flex:1; padding:15px 16px; font-size:17px; border-radius:12px; border:2px solid #2a3566; background:#0e1429; color:var(--text); outline:none; }
+  input { flex:1 1 0; min-width:0; width:100%; padding:15px 16px; font-size:17px; border-radius:12px; border:2px solid #2a3566; background:#0e1429; color:var(--text); outline:none; }
   input:focus { border-color:var(--accent); }
-  button { padding:0 22px; font-size:16px; font-weight:600; border:0; border-radius:12px; background:var(--accent); color:#fff; cursor:pointer; }
+  button { flex:0 0 auto; padding:0 22px; font-size:16px; font-weight:600; border:0; border-radius:12px; background:var(--accent); color:#fff; cursor:pointer; }
   button:disabled, input:disabled { opacity:.5; cursor:not-allowed; }
   .note { margin-top:14px; color:var(--muted); font-size:14px; min-height:20px; }
   .answer { font-size:14px; color:var(--muted); margin-bottom:4px; }
@@ -69,8 +69,8 @@
     <div class="note" id="stats"></div>
   </div>
   <footer class="donate">
-    ❤️ To keep our servers running.
-    <a id="donateLink" href="#" target="_blank" rel="noopener">Donate</a>
+    ❤️ To keep our servers running, please donate to our PayPal.
+    <a id="donateLink" href="#" target="_blank" rel="noopener">Donate with PayPal</a>
   </footer>
 </main>
 
@@ -93,7 +93,7 @@ let names; try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } ca
 const flag = cc => cc.length === 2 ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : '🌐';
 const cname = cc => { try { return names.of(cc); } catch { return cc; } };
 
-let state = { roundId: 0, endsAt: 0, offset: 0, total: 30000, answered: false, phase: 'question' };
+let state = { roundId: 0, endsAt: 0, offset: 0, total: 10000, answered: false, phase: 'question' };
 
 function setClock(d) {
   state.offset = d.serverNow - Date.now();
